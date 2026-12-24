@@ -1,33 +1,23 @@
-# RideSync Frontend
+# RideSync website
 
-RideSync is a cab-sharing platform for commuters and travelers across India. It lets users create ride groups, find people heading the same way, split cab fares, and coordinate updates through the RideSync REST API.
+Find people making the same trip, share one cab and split the fare. Next.js 16, React 19, TypeScript and Tailwind CSS.
 
-## Features
+## Run it
 
-- **Smart Ride Matching**: Search for rides by origin, destination, date and seats needed. Each result gets a match score (0–100) based on text similarity, geographic proximity, departure time closeness and seat availability — so the best rides always appear first.
-- **Offer a Ride**: Drivers can list rides with origin, destination, departure time, available seats and price per seat. The ride is instantly searchable by other users.
-- **Book a Seat**: Passengers can book one or more seats on any active ride. The system prevents double-booking, blocks drivers from booking their own rides, and atomically decrements available seats to avoid race conditions.
-- **My Rides**: Drivers can view all rides they have offered, see booking counts, and cancel active rides.
-- **My Bookings**: Passengers can view all their bookings with ride details and driver contact info, and cancel confirmed bookings.
-- **Authentication**: Full JWT-based auth with access tokens (15 min) and refresh tokens (7 days). Tokens are silently refreshed in the background — users stay logged in without interruption.
-- **Real-time Notifications**: Booking confirmations and cancellations trigger background jobs that save in-app notifications and send emails via the backend worker.
+Start the API first (see the ridesync-backend repository), then:
 
-## How It Works
+```
+npm install
+npm run dev
+```
 
-1. User registers or logs in — a JWT access token is stored in localStorage and a refresh token is set as an httpOnly cookie.
-2. Every API request automatically attaches the access token via an Axios interceptor.
-3. If a request returns 401 (token expired), the interceptor silently calls `/auth/refresh`, stores the new token, and retries the original request — all without the user noticing.
-4. On the search page, the frontend hits the `/api/match` endpoint which returns rides ranked by a scoring engine combining text match, geo distance (Haversine formula) and time proximity.
-5. Booking a ride triggers a BullMQ job on the backend that sends a confirmation email and saves an in-app notification asynchronously.
-6. Cancelling a ride or booking atomically restores available seats via a database transaction.
+Open http://localhost:3000. If the API isn't on http://localhost:5000, copy `.env.example` to `.env.local` and change `API_URL`.
 
-## Tech Stack
+`npm run lint` and `npm run build` check the code.
 
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **HTTP Client**: Axios with request/response interceptors
-- **Auth State**: React Context API with localStorage persistence
-- **Notifications**: react-hot-toast
-- **Icons**: lucide-react
-- **Deployment**: Azure App Service + GitHub Actions CI/CD
+## Good to know
+
+- The browser calls `/api` on this site, and `next.config.ts` forwards it to the API. That keeps the session cookie first-party. No token is readable by scripts.
+- `src/lib/api.ts` waits for a sleeping API to start before sending anything, so forms aren't submitted twice.
+- Place suggestions come from Photon (OpenStreetMap), which needs no key. It is a shared free service, so host your own copy if traffic grows.
+- Colours and type are set in `src/app/globals.css`. The cab drawing is `src/components/CabSeats.tsx`.
