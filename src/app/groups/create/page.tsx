@@ -1,257 +1,153 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import api from '@/lib/axios';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 import toast from 'react-hot-toast';
-import { Users, IndianRupee, Lock } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
-import PlacesAutocomplete from '@/components/ui/PlacesAutocomplete';
+import CabSeats from '@/components/CabSeats';
+import { Field, TextField } from '@/components/Field';
+import PlaceInput from '@/components/PlaceInput';
+import { Loading } from '@/components/States';
+import { api, fieldsOf, messageOf } from '@/lib/api';
+import { rupees } from '@/lib/format';
+import { useApi, useRequiredUser } from '@/lib/hooks';
+import { payForGroup } from '@/lib/pay';
+import type { Group, Place, User } from '@/types';
 
-export default function CreateGroupPage() {
+function CreateForm({ user }: { user: User }) {
   const router = useRouter();
-  const { user } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const [form, setForm] = useState({
-    origin: '', destination: '', departureTime: '',
-    totalSlots: '3', estimatedFare: '', description: '',
-    womenOnly: false,
-    originLat: '', originLng: '',
-    destLat: '', destLng: '',
-    city: '',
+  const params = useSearchParams();
+  const { data: config } = useApi<{ platformFee: number }>('/config');
+  const fee = config?.platformFee ?? 0;
+
+  const initialPlace = (name: string, prefix: string): Place => {
+    const lat = params.get(`${prefix}Lat`);
+    const lng = params.get(`${prefix}Lng`);
+    return { name: params.get(name) ?? '', ...(lat && lng ? { lat: Number(lat), lng: Number(lng) } : {}) };
+  };
+  const [from, setFrom] = useState(() => initialPlace('origin', 'origin'));
+  const [to, setTo] = useState(() => initialPlace('destination', 'dest'));
+  const [when, setWhen] = useState(() => {
+    const date = new Date(params.get('departureTime') ?? NaN);
+    return Number.isNaN(date.getTime()) ? '' : new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   });
+  const [seats, setSeats] = useState(4);
+  const [fare, setFare] = useState('');
+  const [note, setNote] = useState('');
+  const [womenOnly, setWomenOnly] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
-  const sharePerPerson = form.estimatedFare && form.totalSlots
-    ? Math.ceil(parseFloat(form.estimatedFare) / parseInt(form.totalSlots))
-    : 0;
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user) return;
-    setLoading(true);
+    setErrors({});
+    setBusy(true);
+    let id: string;
     try {
-      const res = await api.post('/groups', {
-        ...form,
-        totalSlots: parseInt(form.totalSlots),
-        estimatedFare: parseFloat(form.estimatedFare),
-        departureTime: new Date(form.departureTime).toISOString(),
+      const { group } = await api.post<{ group: Group }>('/groups', {
+        origin: from.name,
+        destination: to.name,
+        originLat: from.lat,
+        originLng: from.lng,
+        destLat: to.lat,
+        destLng: to.lng,
+        city: from.city,
+        departureTime: when ? new Date(when).toISOString() : '',
+        totalSlots: seats,
+        estimatedFare: fare ? Number(fare) : undefined,
+        womenOnly,
+        description: note || undefined,
       });
-
-      const group = res.data.group;
-      toast.success('Group created! Pay ₹30 to make it visible.');
-      setPaying(true);
-
-      const payRes = await api.post(`/groups/${group.id}/pay`);
-      const { orderId, amount, currency, keyId } = payRes.data;
-
-      const options = {
-        key: keyId, amount, currency,
-        name: 'RideSync',
-        description: 'Platform fee — activate your group',
-        order_id: orderId,
-        handler: async (response: any) => {
-          try {
-            await api.post('/payments/verify', {
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-              groupId: group.id,
-            });
-            toast.success('Group is now live!');
-            router.push(`/groups/${group.id}`);
-          } catch {
-            toast.error('Payment verification failed.');
-          } finally {
-            setPaying(false);
-          }
-        },
-        prefill: { name: user.name, email: user.email },
-        theme: { color: '#4f46e5' },
-        modal: {
-          ondismiss: () => {
-            toast.error('Payment cancelled. Group saved as draft.');
-            setPaying(false);
-            router.push('/groups/my');
-          },
-        },
-      };
-
-      const rzp = new (window as any).Razorpay(options);
-      rzp.open();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to create group');
-      setPaying(false);
-    } finally {
-      setLoading(false);
+      id = group.id;
+      if (group.status === 'OPEN') toast.success('Your group is live');
+    } catch (err) {
+      setErrors(fieldsOf(err));
+      toast.error(messageOf(err));
+      setBusy(false);
+      return;
     }
+    if (fee) {
+      try {
+        const live = await payForGroup(id, user);
+        toast(live ? 'Your group is live' : 'Saved. Pay the fee when you are ready to go live.');
+      } catch (err) {
+        toast.error(messageOf(err));
+      }
+    }
+    router.push(`/groups/${id}`);
   };
 
-  const inputStyle = {
-    width: '100%', padding: '10px 14px',
-    border: '1px solid var(--border-input)', borderRadius: '8px',
-    fontSize: '14px', color: 'var(--text-primary)',
-    background: 'var(--bg-card)', outline: 'none',
-    boxSizing: 'border-box' as const,
-  };
-
-  const labelStyle = {
-    display: 'block', fontSize: '13px',
-    fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px',
-  };
-
+  const share = Number(fare) > 0 ? Math.ceil(Number(fare) / seats) : null;
   return (
-    <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-        <div style={{
-          width: '42px', height: '42px', background: 'var(--accent-light)',
-          borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Users size={20} color="var(--accent)" />
-        </div>
-        <h1 style={{
-          fontFamily: 'var(--font-display)', fontSize: '32px', fontWeight: 400,
-          color: 'var(--text-primary)', letterSpacing: '-0.02em',
-        }}>Start a group</h1>
-      </div>
-      <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '28px' }}>
-        Create a group and pay ₹30 to make it visible to others.
-      </p>
+    <div className="page-narrow">
+      <h1 className="mb-2">Start a group</h1>
+      <p className="mb-8 text-soft">Tell people where you are going. They join, you book the cab.</p>
+      <form onSubmit={submit} noValidate className="grid gap-6">
+        <PlaceInput label="From" placeholder="Where the cab picks everyone up" value={from} error={errors.origin} onChange={setFrom} />
+        <PlaceInput label="To" placeholder="Airport, station or city" value={to} error={errors.destination} onChange={setTo} />
+        <TextField label="Leaving at" type="datetime-local" value={when} error={errors.departureTime} onChange={(e) => setWhen(e.target.value)} />
 
-      <div style={{
-        background: 'var(--bg-card)', border: '1px solid var(--border)',
-        borderRadius: '16px', padding: '32px',
-      }}>
-        <form onSubmit={handleSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
+        <fieldset className="panel p-4 sm:p-5">
+          <legend className="sr-only">Seats</legend>
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <label style={labelStyle}>From</label>
-              <PlacesAutocomplete
-                value={form.origin}
-                onChange={(val, lat, lng) => setForm({
-                  ...form, origin: val,
-                  originLat: lat?.toString() || '',
-                  originLng: lng?.toString() || '',
-                  city: val.split(',').slice(-2, -1)[0]?.trim() || form.city,
-                })}
-                placeholder="Pickup location"
-              />
-            </div>
-            <div>
-              <label style={labelStyle}>To</label>
-              <PlacesAutocomplete
-                value={form.destination}
-                onChange={(val, lat, lng) => setForm({
-                  ...form, destination: val,
-                  destLat: lat?.toString() || '',
-                  destLng: lng?.toString() || '',
-                })}
-                placeholder="Drop location"
-              />
-            </div>
-          </div>
-
-          <div style={{ marginBottom: '14px' }}>
-            <label style={labelStyle}>Departure date & time</label>
-            <input type="datetime-local" value={form.departureTime}
-              onChange={(e) => setForm({ ...form, departureTime: e.target.value })}
-              style={inputStyle} required />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-            <div>
-              <label style={labelStyle}>Total slots (including you)</label>
-              <input type="number" min="2" max="6" value={form.totalSlots}
-                onChange={(e) => setForm({ ...form, totalSlots: e.target.value })}
-                style={inputStyle} required />
-            </div>
-            <div>
-              <label style={labelStyle}>Estimated total fare (₹)</label>
-              <input type="number" min="0" value={form.estimatedFare}
-                onChange={(e) => setForm({ ...form, estimatedFare: e.target.value })}
-                style={inputStyle} placeholder="400" required />
-            </div>
-          </div>
-
-          {sharePerPerson > 0 && (
-            <div style={{
-              padding: '14px 16px', background: 'var(--accent-light)',
-              borderRadius: '10px', marginBottom: '14px',
-              display: 'flex', alignItems: 'center', gap: '8px',
-            }}>
-              <IndianRupee size={16} color="var(--accent)" />
-              <span style={{ fontSize: '14px', color: 'var(--accent-text)', fontWeight: 500 }}>
-                Each person pays ₹{sharePerPerson}
-              </span>
-            </div>
-          )}
-
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '14px 16px', background: 'var(--bg-secondary)',
-            borderRadius: '10px', marginBottom: '14px',
-            border: form.womenOnly ? '1.5px solid #ec4899' : '1px solid var(--border)',
-            transition: 'border-color 0.2s',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Lock size={16} color={form.womenOnly ? '#ec4899' : 'var(--text-muted)'} />
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>
-                  Women only group
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Only women can join this group
-                </div>
+              <p className="mb-2 font-semibold">People in the cab, including you</p>
+              <div className="flex gap-2">
+                {[2, 3, 4, 5, 6].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={n === seats}
+                    onClick={() => setSeats(n)}
+                    className={`h-11 w-11 rounded-md border-[1.5px] border-ink font-bold ${n === seats ? 'bg-ink text-surface' : ''}`}
+                  >
+                    {n}
+                  </button>
+                ))}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setForm({ ...form, womenOnly: !form.womenOnly })}
-              style={{
-                width: '44px', height: '24px', borderRadius: '12px',
-                border: 'none', cursor: 'pointer',
-                background: form.womenOnly ? '#ec4899' : 'var(--border)',
-                position: 'relative', transition: 'background 0.2s', flexShrink: 0,
-              }}
-            >
-              <div style={{
-                position: 'absolute', top: '3px',
-                left: form.womenOnly ? '23px' : '3px',
-                width: '18px', height: '18px',
-                borderRadius: '50%', background: '#fff',
-                transition: 'left 0.2s',
-              }} />
-            </button>
+            <CabSeats total={seats} taken={1} className="h-24 w-auto" />
           </div>
+        </fieldset>
 
-          <div style={{ marginBottom: '24px' }}>
-            <label style={labelStyle}>Description (optional)</label>
-            <textarea value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              style={{ ...inputStyle, resize: 'vertical', minHeight: '80px', fontFamily: 'inherit' }}
-              placeholder="AC cab preferred, early morning..." />
-          </div>
+        <TextField
+          label="Expected fare for the whole cab, in rupees"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={fare}
+          error={errors.estimatedFare}
+          hint={share ? `${rupees(share)} each when the cab is full` : 'Check Ola or Uber for an estimate'}
+          onChange={(e) => setFare(e.target.value)}
+        />
 
-          <div style={{
-            padding: '14px 16px', background: 'var(--bg-secondary)',
-            borderRadius: '10px', marginBottom: '20px',
-            fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6,
-          }}>
-            A one-time <strong style={{ color: 'var(--text-primary)' }}>₹30 platform fee</strong> activates your group and makes it visible to others.
-          </div>
+        <Field label="Note (optional)" error={errors.description}>
+          {(props) => (
+            <textarea {...props} className="input min-h-24 py-2" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Two large bags, meeting at gate 3" />
+          )}
+        </Field>
 
-          <button type="submit" disabled={loading || paying} style={{
-            width: '100%', padding: '12px',
-            background: 'var(--accent)', color: '#ffffff',
-            border: 'none', borderRadius: '8px',
-            fontSize: '14px', fontWeight: 600,
-            cursor: (loading || paying) ? 'not-allowed' : 'pointer',
-            opacity: (loading || paying) ? 0.7 : 1,
-          }}>
-            {loading ? 'Creating...' : paying ? 'Opening payment...' : 'Create group & pay ₹30'}
-          </button>
-        </form>
-      </div>
+        {user.gender === 'Female' && (
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--rose)]" checked={womenOnly} onChange={(e) => setWomenOnly(e.target.checked)} />
+            <span><span className="font-semibold">Women only</span><span className="block text-soft">Only women can join this cab.</span></span>
+          </label>
+        )}
+
+        {fee > 0 && <p>A one-time fee of {rupees(fee)} makes your group visible to others.</p>}
+        <button className="btn btn-main" disabled={busy || !config}>
+          {busy ? 'Starting your group' : fee ? `Start group and pay ${rupees(fee)}` : 'Start group'}
+        </button>
+      </form>
     </div>
   );
+}
+
+function Create() {
+  const user = useRequiredUser();
+  return user ? <CreateForm user={user} /> : <div className="page-narrow"><Loading label="Loading" /></div>;
+}
+
+export default function CreatePage() {
+  return <Suspense><Create /></Suspense>;
 }
