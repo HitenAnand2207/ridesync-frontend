@@ -18,11 +18,11 @@ export default function PlaceInput({ label, placeholder, value, error, onChange 
   const [options, setOptions] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const pending = useRef<{ timer?: ReturnType<typeof setTimeout>; request?: AbortController }>({});
+  const pending = useRef<{ timer?: ReturnType<typeof setTimeout>; search: number }>({ search: 0 });
 
   const stop = () => {
     clearTimeout(pending.current.timer);
-    pending.current.request?.abort();
+    pending.current.search++;
   };
   useEffect(() => stop, []);
 
@@ -35,11 +35,10 @@ export default function PlaceInput({ label, placeholder, value, error, onChange 
       return;
     }
     pending.current.timer = setTimeout(async () => {
-      const request = new AbortController();
-      pending.current.request = request;
+      const search = pending.current.search;
       // Suggestions are a convenience: typed text still works without them.
-      const found = await searchPlaces(name.trim(), request.signal).catch(() => []);
-      if (request.signal.aborted) return;
+      const found = await searchPlaces(name.trim()).catch(() => []);
+      if (search !== pending.current.search) return;
       setOptions(found);
       setOpen(true);
     }, 350);

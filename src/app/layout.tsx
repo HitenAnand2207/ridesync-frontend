@@ -28,6 +28,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Header />
           <WakingNotice />
           <main>{children}</main>
+          <footer className="px-4 py-6 text-center text-base text-soft">
+            Place search powered by{' '}
+            <a className="underline" href="https://www.geoapify.com/">Geoapify</a>, using data ©{' '}
+            <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+          </footer>
         </AuthProvider>
         <Toaster
           position="bottom-center"

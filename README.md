@@ -23,5 +23,5 @@ Follow the [hosting guide](https://github.com/HitenAnand2207/ridesync-backend/bl
 
 - The browser calls `/api` on this site, and `next.config.ts` forwards it to the API. That keeps the session cookie first-party. No token is readable by scripts.
 - `src/lib/api.ts` waits for a sleeping API to start before sending anything, so forms aren't submitted twice.
-- Place suggestions come from Photon (OpenStreetMap), which needs no key. It is a shared free service, so host your own copy if traffic grows.
+- Place suggestions come from the API, which asks Geoapify. The free plan requires the credit in the footer.
 - Colours and type are set in `src/app/globals.css`. The cab drawing is `src/components/CabSeats.tsx`.
