@@ -2,52 +2,97 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
-
 :root {
-  --bg: #faf9f6;
-  --bg-card: #ffffff;
-  --bg-secondary: #f3f2ef;
-  --border: #e8e6e1;
-  --border-input: #d4d2cc;
-  --text-primary: #1a1917;
-  --text-secondary: #57534e;
-  --text-muted: #a8a29e;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-light: #eff6ff;
-  --accent-text: #1d4ed8;
-  --success: #16a34a;
-  --danger: #dc2626;
-  --warning: #d97706;
-  --font-display: 'Instrument Serif', Georgia, serif;
-  --font-body: 'DM Sans', sans-serif;
+  --ground: #f1f3f0;
+  --surface: #ffffff;
+  --ink: #000000;
+  --soft: #4c524d;
+  --line: #cdd2cc;
+  --field: #868d87;
+  --taxi: #ffc21a;
+  --go: #0b6b50;
+  --stop: #b3261e;
+  --rose: #a3195b;
+  --action: #000000;
+  --on-action: #ffffff;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --ground: #1a1f1c;
+  --surface: #242a26;
+  --ink: #ffffff;
+  --soft: #b9c1ba;
+  --line: #414943;
+  --field: #87908a;
+  --go: #6fd6b3;
+  --stop: #ff9a90;
+  --rose: #ff9ac8;
+  --action: #ffc21a;
+  --on-action: #000000;
+  color-scheme: dark;
 }
 
-[data-theme="dark"] {
-  --bg: #0f0e0c;
-  --bg-card: #1a1917;
-  --bg-secondary: #141412;
-  --border: #2c2a26;
-  --border-input: #3a3834;
-  --text-primary: #f5f4f1;
-  --text-secondary: #a8a29e;
-  --text-muted: #57534e;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-light: #1e2d4a;
-  --accent-text: #93c5fd;
+@layer base {
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-anek), sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+  h1, h2, h3, .sign {
+    font-stretch: 78%;
+    font-weight: 750;
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  h1 { font-size: clamp(2.25rem, 6vw, 3.25rem); }
+  h2 { font-size: clamp(1.625rem, 4vw, 2rem); }
+  h3 { font-size: 1.25rem; }
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+@layer components {
+  .page { @apply mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12; }
+  .page-narrow { @apply mx-auto w-full max-w-xl px-4 py-8 sm:px-6 sm:py-12; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 
-body {
-  background-color: var(--bg);
-  color: var(--text-primary);
-  font-family: var(--font-body);
-  font-size: 16px;
-  -webkit-font-smoothing: antialiased;
-  transition: background-color 0.2s, color 0.2s;
+  .btn {
+    @apply inline-flex min-h-[46px] items-center justify-center gap-2 px-5 font-semibold;
+    border-radius: 6px;
+    border: 1.5px solid transparent;
+  }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-main { background: var(--action); color: var(--on-action); }
+  .btn-plain { border-color: var(--field); background: transparent; color: var(--ink); }
+  .btn-stop { border-color: var(--stop); background: transparent; color: var(--stop); }
+  .btn:not(:disabled):active { transform: translateY(1px); }
+
+  .link { color: var(--go); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+  .input {
+    @apply w-full min-h-[46px] px-3;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1.5px solid var(--field);
+    border-radius: 6px;
+  }
+  .input::placeholder { color: var(--soft); opacity: 0.85; }
+  .input[aria-invalid='true'] { border-color: var(--stop); }
+  .on-taxi { color: #000; }
+  .on-taxi .input { background: #fff; color: #000; border-color: #000; color-scheme: light; }
+  .on-taxi .input::placeholder { color: #4c524d; }
+  .on-taxi .btn-main { background: #000; color: #fff; }
+  .on-taxi :focus-visible { outline-color: #000; }
 }
 
-::selection { background: #bfdbfe; color: #1e3a5f; }
+.seat-just-taken { animation: sit 0.28s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes sit { from { transform: scale(0.5); } to { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
