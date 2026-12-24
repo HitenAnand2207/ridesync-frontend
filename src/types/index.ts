@@ -3,66 +3,59 @@ export interface User {
   name: string;
   email: string;
   phone: string | null;
+  gender: string | null;
+  city: string | null;
+  telegramConnected: boolean;
 }
 
-export interface GroupMember {
-  id: string;
-  groupId: string;
-  userId: string;
-  status: string;
-  share: number;
-  createdAt: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    phone: string | null;
-  };
+/** Phone and email are present only when you share the cab. */
+export interface Person {
+  name: string;
+  phone?: string | null;
+  email?: string;
 }
 
-export interface RideGroup {
+export type GroupStatus = 'DRAFT' | 'OPEN' | 'FULL' | 'DEPARTED' | 'CANCELLED';
+
+export interface Group {
   id: string;
-  organizerId: string;
   origin: string;
   destination: string;
+  city: string | null;
   departureTime: string;
   totalSlots: number;
   availableSlots: number;
   estimatedFare: number;
-  status: string;
+  share: number;
+  status: GroupStatus;
+  womenOnly: boolean;
   description: string | null;
-  whatsappLink: string | null;
-  olaDeepLink: string | null;
-  uberDeepLink: string | null;
-  platformFeePaid: boolean;
-  organizer: {
-    id: string;
-    name: string;
-    email: string;
-    phone: string | null;
-  };
-  members: GroupMember[];
-  _count?: { members: number };
+  isOrganizer: boolean;
+  isMember: boolean;
+  organizer: Person;
+  members: (Person & { id: string; isOrganizer: boolean })[];
+  olaLink: string | null;
+  uberLink: string | null;
 }
 
-export interface MatchedGroup {
-  group: RideGroup;
+export interface Match {
+  group: Group;
   score: number;
   reasons: string[];
 }
 
-export interface Membership {
+export interface Alert {
   id: string;
-  groupId: string;
-  userId: string;
-  status: string;
-  share: number;
+  title: string;
+  message: string;
+  read: boolean;
+  groupId: string | null;
   createdAt: string;
-  group: RideGroup;
 }
 
-export interface AuthResponse {
-  message: string;
-  accessToken: string;
-  user: User;
+export interface Place {
+  name: string;
+  lat?: number;
+  lng?: number;
+  city?: string;
 }
