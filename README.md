@@ -15,6 +15,10 @@ Open http://localhost:3000. If the API isn't on http://localhost:5000, copy `.en
 
 `npm run lint` and `npm run build` check the code.
 
+## Put it online
+
+Follow the [hosting guide](https://github.com/HitenAnand2207/ridesync-backend/blob/main/HOSTING.md) in the API repository.
+
 ## Good to know
 
 - The browser calls `/api` on this site, and `next.config.ts` forwards it to the API. That keeps the session cookie first-party. No token is readable by scripts.
