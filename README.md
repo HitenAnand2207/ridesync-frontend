@@ -2,9 +2,21 @@
 
 Find people making the same trip, share one cab and split the fare. Next.js 16, React 19, TypeScript and Tailwind CSS.
 
+**Live site: https://ridesync-cabs.netlify.app**
+
+The API sleeps after 15 quiet minutes, so the first visit can take up to a minute.
+
+| Part | Hosted on | Code |
+| --- | --- | --- |
+| Website | Netlify | This repository |
+| API | Render | [ridesync-backend](https://github.com/HitenAnand2207/ridesync-backend) |
+| Database | Neon (PostgreSQL) | |
+
+Pushing to `main` updates the live site.
+
 ## Run it
 
-Start the API first (see the ridesync-backend repository), then:
+Start the API first (see [ridesync-backend](https://github.com/HitenAnand2207/ridesync-backend)), then:
 
 ```
 npm install
